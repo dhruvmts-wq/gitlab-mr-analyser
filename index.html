@@ -35,7 +35,7 @@
 
 body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; min-height: 100vh; }
 
-.shell { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+.shell { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
 
 header { margin-bottom: 32px; display: flex; align-items: flex-start; gap: 12px; }
 .header-bar { width: 4px; height: 44px; background: var(--accent); border-radius: 2px; flex-shrink: 0; margin-top: 2px; }
@@ -132,13 +132,17 @@ tr.data-row:hover td { background: var(--surface2); cursor: pointer; }
 
 /* expanded row */
 .expand-row td { padding: 0; background: var(--surface2); }
-.expand-inner { padding: 12px 16px 14px 44px; }
-.expand-title { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 8px; }
+.expand-inner { padding: 12px 16px 16px 44px; }
+.expand-title { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 10px; }
 .mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.mini-table th { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 4px 10px; background: var(--surface3); text-transform: uppercase; letter-spacing: 0.05em; }
-.mini-table td { padding: 5px 10px; border-top: 0.5px solid var(--border); font-family: var(--mono); }
-.mini-table td:first-child { color: var(--text); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); }
-.expand-btn { font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 0 4px; }
+.mini-table th { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 5px 10px; background: var(--surface3); text-transform: uppercase; letter-spacing: 0.05em; }
+.mini-table td { padding: 6px 10px; border-top: 0.5px solid var(--border); font-family: var(--mono); }
+.mini-table td:first-child { color: var(--text); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); }
+.mini-table tr:hover td { background: var(--surface3); }
+.expand-split { display: flex; gap: 10px; margin-top: 2px; }
+.split-chip { font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 3px; }
+.chip-reviewer { background: var(--accent-bg); color: var(--accent); border: 0.5px solid var(--accent-light); }
+.chip-author { background: #fdf3e7; color: var(--author-col); border: 0.5px solid #f0d5aa; }
 
 .legend { display: flex; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
 .legend-item { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
@@ -153,6 +157,16 @@ tr.data-row:hover td { background: var(--surface2); cursor: pointer; }
 footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var(--muted); border-top: 0.5px solid var(--border2); padding-top: 14px; }
 
 .no-data { font-family: var(--mono); font-size: 12px; color: var(--muted); padding: 24px; text-align: center; }
+
+/* duration summary cards */
+.dur-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 9px; margin-bottom: 16px; }
+.dur-card { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.dur-card-val { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--accent); line-height: 1.1; }
+.dur-card-lbl { font-size: 10px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono); }
+
+/* mr expand */
+.mr-expand-row td { padding: 0; background: var(--surface2); }
+.mr-expand-inner { padding: 12px 16px 14px 44px; }
 </style>
 </head>
 <body>
@@ -225,6 +239,7 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
         <div class="legend-item"><div class="legend-dot" style="background:var(--reply-col)"></div>Replies</div>
         <div class="legend-item"><span class="tag tag-reviewer" style="padding:1px 5px;">reviewer</span> Comment on others' MR</div>
         <div class="legend-item"><span class="tag tag-author" style="padding:1px 5px;">author</span> Comment on own MR</div>
+        <div class="legend-item" style="color:var(--muted);font-size:11px">↕ Click any row to expand MR breakdown</div>
       </div>
       <div class="table-wrap">
         <table>
@@ -234,8 +249,8 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
             <th onclick="sortPart('username')">Username <span id="sp-username"></span></th>
             <th onclick="sortPart('topLevel')" style="text-align:right">Top-level <span id="sp-topLevel"></span></th>
             <th onclick="sortPart('replies')" style="text-align:right">Replies <span id="sp-replies"></span></th>
-            <th onclick="sortPart('reviewer')" style="text-align:right">As reviewer <span id="sp-reviewer"></span></th>
-            <th onclick="sortPart('selfComment')" style="text-align:right">On own MR <span id="sp-selfComment"></span></th>
+            <th onclick="sortPart('reviewer')" style="text-align:right"><span class="tag tag-reviewer">reviewer</span> <span id="sp-reviewer"></span></th>
+            <th onclick="sortPart('selfComment')" style="text-align:right"><span class="tag tag-author">author</span> <span id="sp-selfComment"></span></th>
             <th onclick="sortPart('total')" style="text-align:right">Total <span id="sp-total">↓</span></th>
             <th onclick="sortPart('mrs')" style="text-align:right">MRs <span id="sp-mrs"></span></th>
             <th>Share</th>
@@ -251,7 +266,8 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
 
     <!-- TAB: DURATION -->
     <div class="tab-panel" id="tab-duration">
-      <p class="hint" style="margin-bottom:12px">Only merged MRs have a merge time. "Time to first comment" and "time to respond" shown as medians across all MRs with sufficient data.</p>
+      <p class="hint" style="margin-bottom:14px">Cycle time = MR raised → merged. First comment = time until first reviewer comment. Avg reply time = median gap between consecutive notes in a thread. Only merged MRs have cycle time.</p>
+      <div class="dur-summary" id="dur-summary-cards"></div>
       <div class="table-wrap">
         <table>
           <thead><tr>
@@ -259,7 +275,7 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
             <th onclick="sortDur('title')">MR title <span id="sd-title"></span></th>
             <th onclick="sortDur('author')">Author <span id="sd-author"></span></th>
             <th onclick="sortDur('cycleTime')" style="text-align:right">Cycle time <span id="sd-cycleTime">↓</span></th>
-            <th onclick="sortDur('firstComment')" style="text-align:right">First comment <span id="sd-firstComment"></span></th>
+            <th onclick="sortDur('timeToFirst')" style="text-align:right">Time to first comment <span id="sd-timeToFirst"></span></th>
             <th onclick="sortDur('avgReplyTime')" style="text-align:right">Avg reply time <span id="sd-avgReplyTime"></span></th>
             <th onclick="sortDur('totalComments')" style="text-align:right">Comments <span id="sd-totalComments"></span></th>
           </tr></thead>
@@ -274,6 +290,12 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
 
     <!-- TAB: TOP MRs -->
     <div class="tab-panel" id="tab-topmrs">
+      <div class="legend" style="margin-bottom:12px">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--toplevel-col)"></div>Top-level</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--reply-col);opacity:0.6"></div>Replies</div>
+        <div class="legend-item"><span class="tag tag-reviewer" style="padding:1px 5px;">reviewer</span> External comments</div>
+        <div class="legend-item"><span class="tag tag-author" style="padding:1px 5px;">author</span> Self-comments</div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead><tr>
@@ -282,6 +304,8 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
             <th onclick="sortMR('author')">Author <span id="sm-author"></span></th>
             <th onclick="sortMR('topLevel')" style="text-align:right">Top-level <span id="sm-topLevel"></span></th>
             <th onclick="sortMR('replies')" style="text-align:right">Replies <span id="sm-replies"></span></th>
+            <th onclick="sortMR('reviewerComments')" style="text-align:right"><span class="tag tag-reviewer">reviewer</span> <span id="sm-reviewerComments"></span></th>
+            <th onclick="sortMR('selfComments')" style="text-align:right"><span class="tag tag-author">author</span> <span id="sm-selfComments"></span></th>
             <th onclick="sortMR('total')" style="text-align:right">Total <span id="sm-total">↓</span></th>
             <th onclick="sortMR('participants')" style="text-align:right">Participants <span id="sm-participants"></span></th>
             <th>Share</th>
@@ -305,12 +329,13 @@ footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var
 let partData = [];
 let durData  = [];
 let mrData   = [];
-let hiddenUsers = new Set();
+let hiddenUsers  = new Set();
 let expandedUser = null;
+let expandedMR   = null;
 
-let sortPartCol = 'total';  let sortPartDir = -1;
+let sortPartCol = 'total';     let sortPartDir = -1;
 let sortDurCol  = 'cycleTime'; let sortDurDir  = -1;
-let sortMRCol   = 'total';  let sortMRDir   = -1;
+let sortMRCol   = 'total';     let sortMRDir   = -1;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 function parseProjectUrl(url) {
@@ -360,6 +385,13 @@ function fmtDur(ms) {
 
 function fmtDurSort(ms) { return ms == null ? Infinity : ms; }
 
+function median(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a,b) => a-b);
+  const mid = Math.floor(s.length/2);
+  return s.length % 2 ? s[mid] : (s[mid-1]+s[mid])/2;
+}
+
 // ── main analysis ─────────────────────────────────────────────────────────────
 async function analyse() {
   const projUrl = document.getElementById('proj-url').value.trim();
@@ -370,7 +402,7 @@ async function analyse() {
 
   showError('');
   document.getElementById('results').style.display = 'none';
-  hiddenUsers = new Set(); expandedUser = null;
+  hiddenUsers = new Set(); expandedUser = null; expandedMR = null;
 
   if (!projUrl || !token) { showError('Enter both the project URL and a token.'); return; }
   const parsed = parseProjectUrl(projUrl);
@@ -406,9 +438,12 @@ async function analyse() {
       const mergedAt  = mr.merged_at ? new Date(mr.merged_at) : null;
 
       let topLevelCount = 0, repliesCount = 0;
+      let selfCount = 0, reviewerCount = 0;
       let participantSet = new Set();
       let firstCommentTime = null;
       let replyDeltas = [];
+
+      const mrCommenters = {};
 
       discussions.forEach(disc => {
         const notes = (disc.notes || []).filter(n => !n.system);
@@ -421,43 +456,60 @@ async function analyse() {
             username: key, name: n.author.name,
             topLevel: 0, replies: 0, reviewer: 0, selfComment: 0, mrSet: new Set(), mrDetails: {}
           };
+          if (!userMap[key].mrDetails[mr.iid]) userMap[key].mrDetails[mr.iid] = {
+            title: mr.title, iid: mr.iid, webUrl: mr.web_url,
+            topLevel: 0, replies: 0, selfComment: 0, reviewer: 0
+          };
 
-          if (!userMap[key].mrDetails[mr.iid]) userMap[key].mrDetails[mr.iid] = { title: mr.title, iid: mr.iid, webUrl: mr.web_url, topLevel: 0, replies: 0 };
+          if (!mrCommenters[key]) mrCommenters[key] = { name: n.author.name, topLevel: 0, replies: 0, isSelf };
 
           if (idx === 0) {
             userMap[key].topLevel++;
             userMap[key].mrDetails[mr.iid].topLevel++;
+            mrCommenters[key].topLevel++;
             topLevelCount++;
-            if (!firstCommentTime || noteTime < firstCommentTime) firstCommentTime = noteTime;
+            if (!isSelf) {
+              if (!firstCommentTime || noteTime < firstCommentTime) firstCommentTime = noteTime;
+            }
           } else {
             userMap[key].replies++;
             userMap[key].mrDetails[mr.iid].replies++;
+            mrCommenters[key].replies++;
             repliesCount++;
-            // reply time: delta from previous note in same thread
             const prevTime = new Date(notes[idx-1].created_at);
             replyDeltas.push(noteTime - prevTime);
           }
 
-          if (isSelf) userMap[key].selfComment++;
-          else userMap[key].reviewer++;
+          if (isSelf) {
+            userMap[key].selfComment++;
+            userMap[key].mrDetails[mr.iid].selfComment++;
+            selfCount++;
+          } else {
+            userMap[key].reviewer++;
+            userMap[key].mrDetails[mr.iid].reviewer++;
+            reviewerCount++;
+          }
 
           userMap[key].mrSet.add(mr.iid);
           participantSet.add(key);
         });
       });
 
-      const cycleTime   = mergedAt ? (mergedAt - createdAt) : null;
-      const timeToFirst = firstCommentTime ? (firstCommentTime - createdAt) : null;
-      const avgReplyTime = replyDeltas.length ? replyDeltas.reduce((a,b)=>a+b,0)/replyDeltas.length : null;
+      const cycleTime    = mergedAt ? (mergedAt - createdAt) : null;
+      const timeToFirst  = firstCommentTime ? (firstCommentTime - createdAt) : null;
+      const avgReplyTime = replyDeltas.length ? median(replyDeltas) : null;
 
       mrRows.push({
-        iid: mr.iid, title: mr.title, author: mr.author?.name || '', authorUsername: mrAuthorUsername,
+        iid: mr.iid, title: mr.title,
+        author: mr.author?.name || '', authorUsername: mrAuthorUsername,
         webUrl: mr.web_url,
         topLevel: topLevelCount, replies: repliesCount,
+        selfComments: selfCount, reviewerComments: reviewerCount,
         total: topLevelCount + repliesCount,
         participants: participantSet.size,
         cycleTime, timeToFirst, avgReplyTime,
-        state: mr.state
+        state: mr.state,
+        commenters: mrCommenters
       });
     }
 
@@ -478,7 +530,8 @@ async function analyse() {
     const grandTop     = partData.reduce((s,r) => s+r.topLevel, 0);
     const grandReplies = partData.reduce((s,r) => s+r.replies, 0);
     const mergedMrs    = mrRows.filter(m => m.state === 'merged' && m.cycleTime != null);
-    const avgCycle     = mergedMrs.length ? mergedMrs.reduce((s,m)=>s+m.cycleTime,0)/mergedMrs.length : null;
+    const avgCycle     = mergedMrs.length ? median(mergedMrs.map(m=>m.cycleTime)) : null;
+    const avgFirst     = mrRows.filter(m=>m.timeToFirst!=null).length ? median(mrRows.filter(m=>m.timeToFirst!=null).map(m=>m.timeToFirst)) : null;
 
     document.getElementById('summary-cards').innerHTML = `
       <div class="metric"><div class="metric-val">${mrs.length}</div><div class="metric-lbl">MRs scanned</div></div>
@@ -486,7 +539,8 @@ async function analyse() {
       <div class="metric"><div class="metric-val" style="color:var(--toplevel-col)">${grandTop}</div><div class="metric-lbl">Top-level</div></div>
       <div class="metric"><div class="metric-val" style="color:var(--reply-col)">${grandReplies}</div><div class="metric-lbl">Replies</div></div>
       <div class="metric"><div class="metric-val">${partData.length}</div><div class="metric-lbl">Participants</div></div>
-      <div class="metric"><div class="metric-val">${fmtDur(avgCycle)}</div><div class="metric-lbl">Avg cycle time</div></div>
+      <div class="metric"><div class="metric-val">${fmtDur(avgCycle)}</div><div class="metric-lbl">Median cycle time</div></div>
+      <div class="metric"><div class="metric-val">${fmtDur(avgFirst)}</div><div class="metric-lbl">Median first comment</div></div>
     `;
 
     buildCheckboxes();
@@ -568,11 +622,12 @@ function renderParticipants() {
   document.getElementById('part-table').innerHTML = sorted.map((r, i) => {
     const pct    = grandTotal > 0 ? Math.round((r.total/grandTotal)*100) : 0;
     const topPct = r.total > 0 ? Math.round((r.topLevel/r.total)*100) : 0;
+    const reviewPct = r.total > 0 ? Math.round((r.reviewer/r.total)*100) : 0;
     const isExpanded = expandedUser === r.username;
 
-    const mainRow = `<tr class="data-row" onclick="toggleExpand('${r.username}')">
+    const mainRow = `<tr class="data-row" onclick="toggleExpandUser('${r.username}')">
       <td class="rank-cell">${i+1}</td>
-      <td class="name-cell">${r.name} <span style="font-size:11px;color:var(--muted)">${isExpanded?'▲':'▼'}</span></td>
+      <td class="name-cell">${r.name} <span style="font-size:10px;color:var(--muted)">${isExpanded?'▲':'▼'}</span></td>
       <td class="username-cell">@${r.username}</td>
       <td class="num-cell toplevel-val">${r.topLevel}</td>
       <td class="num-cell reply-val">${r.replies}</td>
@@ -586,23 +641,36 @@ function renderParticipants() {
           <div class="bar-fill" style="width:${topPct}%;background:var(--toplevel-col)"></div>
           <div class="bar-fill" style="width:${100-topPct}%;background:var(--reply-col);opacity:0.5"></div>
         </div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px">${reviewPct}% on others</div>
       </td>
     </tr>`;
 
     let expandRow = '';
     if (isExpanded) {
       const details = Object.values(r.mrDetails).sort((a,b) => (b.topLevel+b.replies)-(a.topLevel+a.replies));
-      const miniRows = details.map(d => `<tr>
-        <td><a href="${d.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none">!${d.iid}</a> ${d.title}</td>
-        <td style="text-align:right;color:var(--toplevel-col)">${d.topLevel}</td>
-        <td style="text-align:right;color:var(--reply-col)">${d.replies}</td>
-        <td style="text-align:right;font-weight:500">${d.topLevel+d.replies}</td>
-      </tr>`).join('');
+      const miniRows = details.map(d => {
+        const tot = d.topLevel + d.replies;
+        const rTag = d.reviewer > 0 ? `<span class="split-chip chip-reviewer">${d.reviewer} reviewer</span>` : '';
+        const aTag = d.selfComment > 0 ? `<span class="split-chip chip-author">${d.selfComment} self</span>` : '';
+        return `<tr>
+          <td><a href="${d.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-weight:500">!${d.iid}</a> ${d.title}</td>
+          <td style="text-align:right;color:var(--toplevel-col)">${d.topLevel}</td>
+          <td style="text-align:right;color:var(--reply-col)">${d.replies}</td>
+          <td style="text-align:right;font-weight:500">${tot}</td>
+          <td><div class="expand-split">${rTag}${aTag}</div></td>
+        </tr>`;
+      }).join('');
       expandRow = `<tr class="expand-row"><td colspan="10">
         <div class="expand-inner">
-          <div class="expand-title">MR breakdown for ${r.name}</div>
+          <div class="expand-title">MRs commented on by ${r.name} (@${r.username})</div>
           <table class="mini-table">
-            <thead><tr><th>MR</th><th style="text-align:right">Top-level</th><th style="text-align:right">Replies</th><th style="text-align:right">Total</th></tr></thead>
+            <thead><tr>
+              <th>MR</th>
+              <th style="text-align:right">Top-level</th>
+              <th style="text-align:right">Replies</th>
+              <th style="text-align:right">Total</th>
+              <th>Role</th>
+            </tr></thead>
             <tbody>${miniRows}</tbody>
           </table>
         </div>
@@ -613,7 +681,7 @@ function renderParticipants() {
   }).join('');
 }
 
-function toggleExpand(username) {
+function toggleExpandUser(username) {
   expandedUser = expandedUser === username ? null : username;
   renderParticipants();
 }
@@ -627,7 +695,7 @@ function sortDur(col) {
 }
 
 function renderDuration() {
-  const cols = ['title','author','cycleTime','firstComment','avgReplyTime','totalComments'];
+  const cols = ['title','author','cycleTime','timeToFirst','avgReplyTime','totalComments'];
   cols.forEach(c => { const el = document.getElementById('sd-'+c); if(el) el.textContent = sortDurCol===c ? (sortDurDir===1?'↑':'↓') : ''; });
 
   const sorted = [...durData].sort((a,b) => {
@@ -639,13 +707,30 @@ function renderDuration() {
     return sortDurDir * (bv - av);
   });
 
+  const withCycle = durData.filter(r=>r.cycleTime!=null);
+  const withFirst = durData.filter(r=>r.timeToFirst!=null);
+  const withReply = durData.filter(r=>r.avgReplyTime!=null);
+  const medCycle  = withCycle.length ? median(withCycle.map(r=>r.cycleTime)) : null;
+  const medFirst  = withFirst.length ? median(withFirst.map(r=>r.timeToFirst)) : null;
+  const medReply  = withReply.length ? median(withReply.map(r=>r.avgReplyTime)) : null;
+  const fastest   = withCycle.length ? Math.min(...withCycle.map(r=>r.cycleTime)) : null;
+  const slowest   = withCycle.length ? Math.max(...withCycle.map(r=>r.cycleTime)) : null;
+
+  document.getElementById('dur-summary-cards').innerHTML = `
+    <div class="dur-card"><div class="dur-card-val">${fmtDur(medCycle)}</div><div class="dur-card-lbl">Median cycle time</div></div>
+    <div class="dur-card"><div class="dur-card-val">${fmtDur(fastest)}</div><div class="dur-card-lbl">Fastest merge</div></div>
+    <div class="dur-card"><div class="dur-card-val">${fmtDur(slowest)}</div><div class="dur-card-lbl">Slowest merge</div></div>
+    <div class="dur-card"><div class="dur-card-val">${fmtDur(medFirst)}</div><div class="dur-card-lbl">Median first comment</div></div>
+    <div class="dur-card"><div class="dur-card-val">${fmtDur(medReply)}</div><div class="dur-card-lbl">Median reply time</div></div>
+  `;
+
   document.getElementById('dur-table').innerHTML = sorted.map((r, i) => `<tr>
     <td class="rank-cell">${i+1}</td>
-    <td><a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px">!${r.iid}</a> <span style="font-size:13px">${r.title}</span></td>
+    <td><a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:500">!${r.iid}</a> <span style="font-size:13px">${r.title}</span></td>
     <td class="username-cell">${r.author}</td>
     <td class="dur-cell" style="text-align:right">${r.cycleTime != null ? fmtDur(r.cycleTime) : '<span class="dur-muted">not merged</span>'}</td>
-    <td class="dur-cell" style="text-align:right">${fmtDur(r.timeToFirst)}</td>
-    <td class="dur-cell" style="text-align:right">${fmtDur(r.avgReplyTime)}</td>
+    <td class="dur-cell" style="text-align:right">${r.timeToFirst != null ? fmtDur(r.timeToFirst) : '<span class="dur-muted">—</span>'}</td>
+    <td class="dur-cell" style="text-align:right">${r.avgReplyTime != null ? fmtDur(r.avgReplyTime) : '<span class="dur-muted">—</span>'}</td>
     <td class="muted-num">${r.total}</td>
   </tr>`).join('');
 }
@@ -659,24 +744,33 @@ function sortMR(col) {
 }
 
 function renderTopMRs() {
-  const cols = ['title','author','topLevel','replies','total','participants'];
+  const cols = ['title','author','topLevel','replies','reviewerComments','selfComments','total','participants'];
   cols.forEach(c => { const el = document.getElementById('sm-'+c); if(el) el.textContent = sortMRCol===c ? (sortMRDir===1?'↑':'↓') : ''; });
 
   const grandTotal = mrData.reduce((s,r) => s+r.total, 0);
   const sorted = [...mrData].sort((a,b) => {
     if (sortMRCol === 'title' || sortMRCol === 'author') return sortMRDir * (a[sortMRCol]||'').localeCompare(b[sortMRCol]||'');
-    return sortMRDir * (b[sortMRCol] - a[sortMRCol]);
+    return sortMRDir * ((b[sortMRCol]||0) - (a[sortMRCol]||0));
   });
 
   document.getElementById('mr-table').innerHTML = sorted.map((r, i) => {
-    const pct    = grandTotal > 0 ? Math.round((r.total/grandTotal)*100) : 0;
-    const topPct = r.total > 0 ? Math.round((r.topLevel/r.total)*100) : 0;
-    return `<tr>
+    const pct       = grandTotal > 0 ? Math.round((r.total/grandTotal)*100) : 0;
+    const topPct    = r.total > 0 ? Math.round((r.topLevel/r.total)*100) : 0;
+    const reviewPct = r.total > 0 ? Math.round(((r.reviewerComments||0)/r.total)*100) : 0;
+    const isExpanded = expandedMR === r.iid;
+
+    const mainRow = `<tr class="data-row" onclick="toggleExpandMR(${r.iid})">
       <td class="rank-cell">${i+1}</td>
-      <td><a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px">!${r.iid}</a> <span style="font-size:13px">${r.title}</span></td>
+      <td>
+        <a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:500" onclick="event.stopPropagation()">!${r.iid}</a>
+        <span style="font-size:13px"> ${r.title}</span>
+        <span style="font-size:10px;color:var(--muted);margin-left:4px">${isExpanded?'▲':'▼'}</span>
+      </td>
       <td class="username-cell">${r.author}</td>
       <td class="num-cell toplevel-val">${r.topLevel}</td>
       <td class="num-cell reply-val">${r.replies}</td>
+      <td class="num-cell reviewer-val">${r.reviewerComments||0}</td>
+      <td class="num-cell author-val">${r.selfComments||0}</td>
       <td class="num-cell">${r.total}</td>
       <td class="muted-num">${r.participants}</td>
       <td class="share-cell">
@@ -685,9 +779,50 @@ function renderTopMRs() {
           <div class="bar-fill" style="width:${topPct}%;background:var(--toplevel-col)"></div>
           <div class="bar-fill" style="width:${100-topPct}%;background:var(--reply-col);opacity:0.5"></div>
         </div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px">${reviewPct}% reviewer</div>
       </td>
     </tr>`;
+
+    let expandRow = '';
+    if (isExpanded && r.commenters) {
+      const commenterList = Object.entries(r.commenters)
+        .map(([uname, c]) => ({ uname, ...c, total: c.topLevel + c.replies }))
+        .sort((a,b) => b.total - a.total);
+      const miniRows = commenterList.map(c => {
+        const roleTag = c.isSelf
+          ? `<span class="split-chip chip-author">author</span>`
+          : `<span class="split-chip chip-reviewer">reviewer</span>`;
+        return `<tr>
+          <td>@${c.uname} <span style="color:var(--muted);font-size:11px">${c.name}</span></td>
+          <td>${roleTag}</td>
+          <td style="text-align:right;color:var(--toplevel-col)">${c.topLevel}</td>
+          <td style="text-align:right;color:var(--reply-col)">${c.replies}</td>
+          <td style="text-align:right;font-weight:500">${c.total}</td>
+        </tr>`;
+      }).join('');
+      expandRow = `<tr class="mr-expand-row"><td colspan="10">
+        <div class="mr-expand-inner">
+          <div class="expand-title">Commenters on !${r.iid} — ${r.title}</div>
+          <table class="mini-table">
+            <thead><tr>
+              <th>Commenter</th><th>Role</th>
+              <th style="text-align:right">Top-level</th>
+              <th style="text-align:right">Replies</th>
+              <th style="text-align:right">Total</th>
+            </tr></thead>
+            <tbody>${miniRows}</tbody>
+          </table>
+        </div>
+      </td></tr>`;
+    }
+
+    return mainRow + expandRow;
   }).join('');
+}
+
+function toggleExpandMR(iid) {
+  expandedMR = expandedMR === iid ? null : iid;
+  renderTopMRs();
 }
 
 // ── CSV ───────────────────────────────────────────────────────────────────────
@@ -695,19 +830,19 @@ function toCSV(tab) {
   if (tab === 'part') {
     const h = 'Name,Username,Top-level,Replies,As reviewer,On own MR,Total,MRs';
     const lines = [...partData].sort((a,b)=>b.total-a.total)
-      .map(r => `${r.name},@${r.username},${r.topLevel},${r.replies},${r.reviewer},${r.selfComment},${r.total},${r.mrs}`);
+      .map(r => `"${r.name}",@${r.username},${r.topLevel},${r.replies},${r.reviewer},${r.selfComment},${r.total},${r.mrs}`);
     return [h,...lines].join('\n');
   }
   if (tab === 'dur') {
     const h = 'MR,Title,Author,Cycle time (hrs),First comment (hrs),Avg reply time (hrs),Total comments';
     const lines = [...durData].sort((a,b)=>(b.total||0)-(a.total||0))
-      .map(r => `!${r.iid},"${r.title}",${r.author},${r.cycleTime!=null?(r.cycleTime/3600000).toFixed(1):''},${r.timeToFirst!=null?(r.timeToFirst/3600000).toFixed(1):''},${r.avgReplyTime!=null?(r.avgReplyTime/3600000).toFixed(1):''},${r.total}`);
+      .map(r => `!${r.iid},"${r.title}","${r.author}",${r.cycleTime!=null?(r.cycleTime/3600000).toFixed(1):''},${r.timeToFirst!=null?(r.timeToFirst/3600000).toFixed(1):''},${r.avgReplyTime!=null?(r.avgReplyTime/3600000).toFixed(1):''},${r.total}`);
     return [h,...lines].join('\n');
   }
   if (tab === 'mr') {
-    const h = 'MR,Title,Author,Top-level,Replies,Total,Participants';
+    const h = 'MR,Title,Author,Top-level,Replies,Reviewer comments,Self-comments,Total,Participants';
     const lines = [...mrData].sort((a,b)=>b.total-a.total)
-      .map(r => `!${r.iid},"${r.title}",${r.author},${r.topLevel},${r.replies},${r.total},${r.participants}`);
+      .map(r => `!${r.iid},"${r.title}","${r.author}",${r.topLevel},${r.replies},${r.reviewerComments||0},${r.selfComments||0},${r.total},${r.participants}`);
     return [h,...lines].join('\n');
   }
 }
