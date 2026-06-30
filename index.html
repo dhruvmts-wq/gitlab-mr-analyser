@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GitLab MR Comment Analyser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f5f3;
+  --surface: #ffffff;
+  --surface2: #f0f0ee;
+  --surface3: #e8e8e5;
+  --border: rgba(0,0,0,0.08);
+  --border2: rgba(0,0,0,0.14);
+  --text: #1a1a18;
+  --muted: #6b6b68;
+  --accent: #1a6b3c;
+  --accent-bg: #e8f5ee;
+  --accent-light: #d0eddc;
+  --danger: #c0392b;
+  --danger-bg: #fdf0ee;
+  --toplevel-col: #1a6b3c;
+  --reply-col: #1e5fa5;
+  --author-col: #8b4a00;
+  --reviewer-col: #1a6b3c;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+}
+
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+
+.shell { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+
+header { margin-bottom: 32px; display: flex; align-items: flex-start; gap: 12px; }
+.header-bar { width: 4px; height: 44px; background: var(--accent); border-radius: 2px; flex-shrink: 0; margin-top: 2px; }
+header h1 { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--text); }
+header p { font-size: 12px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+.card { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 22px; margin-bottom: 14px; box-shadow: var(--shadow); }
+
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+
+label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+
+input[type=url], input[type=password], input[type=date], input[type=text], select {
+  width: 100%; background: var(--surface2); border: 0.5px solid var(--border2); border-radius: 6px;
+  color: var(--text); font-family: var(--mono); font-size: 13px; padding: 9px 11px;
+  outline: none; transition: border-color 0.15s, box-shadow 0.15s; appearance: none;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,107,60,0.1); }
+input::placeholder { color: var(--muted); }
+
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; }
+
+.hint { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+
+button { font-family: var(--mono); font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 6px; border: none; transition: all 0.15s; }
+
+.btn-primary { background: var(--accent); color: #fff; padding: 10px 22px; letter-spacing: 0.03em; width: 100%; margin-top: 8px; }
+.btn-primary:hover { background: #155a32; }
+.btn-primary:active { transform: scale(0.99); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-sm { background: var(--surface2); color: var(--muted); border: 0.5px solid var(--border2); padding: 6px 13px; }
+.btn-sm:hover { color: var(--text); background: var(--surface3); }
+
+#progress-wrap { display: none; margin-top: 14px; }
+.progress-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.progress-bar-bg { background: var(--surface3); border-radius: 3px; height: 3px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s; }
+
+.error-msg { display: none; background: var(--danger-bg); border: 0.5px solid rgba(192,57,43,0.25); border-radius: 6px; color: var(--danger); font-family: var(--mono); font-size: 12px; padding: 10px 14px; margin-top: 12px; }
+
+#results { display: none; margin-top: 22px; }
+
+.metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-bottom: 22px; }
+.metric { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.metric-val { font-family: var(--mono); font-size: 24px; font-weight: 500; color: var(--accent); line-height: 1; }
+.metric-lbl { font-size: 10px; color: var(--muted); margin-top: 5px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono); }
+
+/* tabs */
+.tabs { display: flex; gap: 2px; border-bottom: 1.5px solid var(--border2); margin-bottom: 18px; }
+.tab-btn { background: none; border: none; border-bottom: 2px solid transparent; padding: 9px 18px; font-family: var(--mono); font-size: 12px; color: var(--muted); cursor: pointer; margin-bottom: -1.5px; border-radius: 0; letter-spacing: 0.03em; transition: color 0.15s; }
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* filter bar */
+.filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.filter-bar input[type=text] { width: 190px; padding: 7px 10px; font-size: 12px; }
+.user-filter-panel { display: none; background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+.user-filter-panel.open { display: block; }
+.checkboxes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 5px; max-height: 170px; overflow-y: auto; margin-top: 8px; }
+.cb-item { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; padding: 3px 0; }
+.cb-item input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.cb-item .cb-name { color: var(--text); }
+.cb-item .cb-user { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+.section-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+
+.table-wrap { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; }
+thead { background: var(--surface2); }
+th { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); padding: 9px 12px; text-align: left; cursor: pointer; user-select: none; white-space: nowrap; }
+th:hover { color: var(--text); }
+td { padding: 9px 12px; border-top: 0.5px solid var(--border); color: var(--text); font-size: 13px; }
+tr.data-row:hover td { background: var(--surface2); cursor: pointer; }
+
+.rank-cell { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 26px; }
+.name-cell { font-weight: 400; white-space: nowrap; }
+.username-cell { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.num-cell { font-family: var(--mono); font-size: 13px; font-weight: 500; text-align: right; white-space: nowrap; }
+.toplevel-val { color: var(--toplevel-col); }
+.reply-val { color: var(--reply-col); }
+.author-val { color: var(--author-col); }
+.reviewer-val { color: var(--reviewer-col); }
+.muted-num { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+.share-cell { width: 100px; }
+.bar-bg { background: var(--surface3); border-radius: 2px; height: 5px; overflow: hidden; margin-top: 4px; display: flex; }
+.bar-fill { height: 100%; border-radius: 0; }
+.pct-label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: right; }
+.dur-cell { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; }
+.dur-muted { color: var(--muted); }
+
+/* expanded row */
+.expand-row td { padding: 0; background: var(--surface2); }
+.expand-inner { padding: 12px 16px 14px 44px; }
+.expand-title { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 8px; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mini-table th { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 4px 10px; background: var(--surface3); text-transform: uppercase; letter-spacing: 0.05em; }
+.mini-table td { padding: 5px 10px; border-top: 0.5px solid var(--border); font-family: var(--mono); }
+.mini-table td:first-child { color: var(--text); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); }
+.expand-btn { font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 0 4px; }
+
+.legend { display: flex; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.actions { display: flex; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
+
+.tag { display: inline-block; font-family: var(--mono); font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+.tag-author { background: #fdf3e7; color: var(--author-col); border: 0.5px solid #f0d5aa; }
+.tag-reviewer { background: var(--accent-bg); color: var(--accent); border: 0.5px solid var(--accent-light); }
+
+footer { margin-top: 44px; font-family: var(--mono); font-size: 11px; color: var(--muted); border-top: 0.5px solid var(--border2); padding-top: 14px; }
+
+.no-data { font-family: var(--mono); font-size: 12px; color: var(--muted); padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="header-bar"></div>
+    <div>
+      <h1>MR Comment Analyser</h1>
+      <p>GitLab · project-level · comments · duration · top MRs</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <label>GitLab project URL</label>
+      <input type="url" id="proj-url" placeholder="https://gitlab.com/group/project" />
+      <p class="hint">Project root URL — no /-/merge_requests needed.</p>
+    </div>
+    <div class="field">
+      <label>Personal access token <span style="font-weight:300">(read_api scope)</span></label>
+      <input type="password" id="token" placeholder="glpat-xxxxxxxxxxxx" />
+      <p class="hint">Used only for API calls. Never leaves your machine.</p>
+    </div>
+    <div class="grid3" style="margin-bottom:14px;">
+      <div class="field" style="margin-bottom:0"><label>From</label><input type="date" id="date-from" /></div>
+      <div class="field" style="margin-bottom:0"><label>To</label><input type="date" id="date-to" /></div>
+      <div class="field" style="margin-bottom:0">
+        <label>MR state</label>
+        <select id="mr-state">
+          <option value="all">All</option>
+          <option value="merged" selected>Merged</option>
+          <option value="opened">Open</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" id="run-btn" onclick="analyse()">Run analysis</button>
+  </div>
+
+  <div id="progress-wrap">
+    <p class="progress-label" id="progress-label">Initialising…</p>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-bar" style="width:0%"></div></div>
+  </div>
+  <div class="error-msg" id="error-msg"></div>
+
+  <div id="results">
+    <div class="metrics-grid" id="summary-cards"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('participants')">Participants</button>
+      <button class="tab-btn" onclick="switchTab('duration')">Duration analytics</button>
+      <button class="tab-btn" onclick="switchTab('topmrs')">Top MRs</button>
+    </div>
+
+    <!-- TAB: PARTICIPANTS -->
+    <div class="tab-panel active" id="tab-participants">
+      <div class="filter-bar">
+        <input type="text" id="name-search" placeholder="Search name / username…" oninput="renderParticipants()" />
+        <button class="btn-sm" id="filter-toggle-btn" onclick="toggleFilterPanel()">Filter users</button>
+        <button class="btn-sm" id="select-all-btn" onclick="selectAll(true)" style="display:none">Select all</button>
+        <button class="btn-sm" id="deselect-all-btn" onclick="selectAll(false)" style="display:none">Deselect all</button>
+      </div>
+      <div class="user-filter-panel" id="user-filter-panel">
+        <div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)">Show / hide users</div>
+        <div class="checkboxes-grid" id="checkboxes-grid"></div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--toplevel-col)"></div>Top-level</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--reply-col)"></div>Replies</div>
+        <div class="legend-item"><span class="tag tag-reviewer" style="padding:1px 5px;">reviewer</span> Comment on others' MR</div>
+        <div class="legend-item"><span class="tag tag-author" style="padding:1px 5px;">author</span> Comment on own MR</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortPart('rank')">#</th>
+            <th onclick="sortPart('name')">Name <span id="sp-name"></span></th>
+            <th onclick="sortPart('username')">Username <span id="sp-username"></span></th>
+            <th onclick="sortPart('topLevel')" style="text-align:right">Top-level <span id="sp-topLevel"></span></th>
+            <th onclick="sortPart('replies')" style="text-align:right">Replies <span id="sp-replies"></span></th>
+            <th onclick="sortPart('reviewer')" style="text-align:right">As reviewer <span id="sp-reviewer"></span></th>
+            <th onclick="sortPart('selfComment')" style="text-align:right">On own MR <span id="sp-selfComment"></span></th>
+            <th onclick="sortPart('total')" style="text-align:right">Total <span id="sp-total">↓</span></th>
+            <th onclick="sortPart('mrs')" style="text-align:right">MRs <span id="sp-mrs"></span></th>
+            <th>Share</th>
+          </tr></thead>
+          <tbody id="part-table"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="btn-sm" onclick="copyCSV('part')">Copy CSV</button>
+        <button class="btn-sm" onclick="downloadCSV('part')">Download CSV</button>
+      </div>
+    </div>
+
+    <!-- TAB: DURATION -->
+    <div class="tab-panel" id="tab-duration">
+      <p class="hint" style="margin-bottom:12px">Only merged MRs have a merge time. "Time to first comment" and "time to respond" shown as medians across all MRs with sufficient data.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortDur('rank')">#</th>
+            <th onclick="sortDur('title')">MR title <span id="sd-title"></span></th>
+            <th onclick="sortDur('author')">Author <span id="sd-author"></span></th>
+            <th onclick="sortDur('cycleTime')" style="text-align:right">Cycle time <span id="sd-cycleTime">↓</span></th>
+            <th onclick="sortDur('firstComment')" style="text-align:right">First comment <span id="sd-firstComment"></span></th>
+            <th onclick="sortDur('avgReplyTime')" style="text-align:right">Avg reply time <span id="sd-avgReplyTime"></span></th>
+            <th onclick="sortDur('totalComments')" style="text-align:right">Comments <span id="sd-totalComments"></span></th>
+          </tr></thead>
+          <tbody id="dur-table"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="btn-sm" onclick="copyCSV('dur')">Copy CSV</button>
+        <button class="btn-sm" onclick="downloadCSV('dur')">Download CSV</button>
+      </div>
+    </div>
+
+    <!-- TAB: TOP MRs -->
+    <div class="tab-panel" id="tab-topmrs">
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortMR('rank')">#</th>
+            <th onclick="sortMR('title')">MR title <span id="sm-title"></span></th>
+            <th onclick="sortMR('author')">Author <span id="sm-author"></span></th>
+            <th onclick="sortMR('topLevel')" style="text-align:right">Top-level <span id="sm-topLevel"></span></th>
+            <th onclick="sortMR('replies')" style="text-align:right">Replies <span id="sm-replies"></span></th>
+            <th onclick="sortMR('total')" style="text-align:right">Total <span id="sm-total">↓</span></th>
+            <th onclick="sortMR('participants')" style="text-align:right">Participants <span id="sm-participants"></span></th>
+            <th>Share</th>
+          </tr></thead>
+          <tbody id="mr-table"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="btn-sm" onclick="copyCSV('mr')">Copy CSV</button>
+        <button class="btn-sm" onclick="downloadCSV('mr')">Download CSV</button>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+  <footer>Token used only for GitLab API calls and never transmitted elsewhere.</footer>
+</div>
+
+<script>
+// ── state ────────────────────────────────────────────────────────────────────
+let partData = [];
+let durData  = [];
+let mrData   = [];
+let hiddenUsers = new Set();
+let expandedUser = null;
+
+let sortPartCol = 'total';  let sortPartDir = -1;
+let sortDurCol  = 'cycleTime'; let sortDurDir  = -1;
+let sortMRCol   = 'total';  let sortMRDir   = -1;
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function parseProjectUrl(url) {
+  try {
+    const u = new URL(url.trim().replace(/\/$/, ''));
+    return { base: u.origin, projectPath: u.pathname.slice(1) };
+  } catch { return null; }
+}
+
+async function fetchAllPages(url, token, onProgress) {
+  let results = [], page = 1;
+  while (true) {
+    const r = await fetch(`${url}&page=${page}&per_page=100`, { headers: { 'PRIVATE-TOKEN': token } });
+    if (!r.ok) { const t = await r.text(); throw new Error(`API ${r.status}: ${t}`); }
+    const data = await r.json();
+    results = results.concat(data);
+    if (onProgress) onProgress(results.length);
+    if (page >= parseInt(r.headers.get('x-total-pages') || '1', 10)) break;
+    page++;
+  }
+  return results;
+}
+
+function setProgress(label, pct) {
+  const w = document.getElementById('progress-wrap');
+  if (label === null) { w.style.display = 'none'; return; }
+  w.style.display = 'block';
+  document.getElementById('progress-label').textContent = label;
+  if (pct !== undefined) document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg; el.style.display = msg ? 'block' : 'none';
+}
+
+function fmtDur(ms) {
+  if (ms == null || ms < 0) return '—';
+  const totalMins = Math.round(ms / 60000);
+  const days = Math.floor(totalMins / 1440);
+  const hrs  = Math.floor((totalMins % 1440) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `${days}d ${hrs}h`;
+  if (hrs > 0)  return `${hrs}h ${mins}m`;
+  return `${mins}m`;
+}
+
+function fmtDurSort(ms) { return ms == null ? Infinity : ms; }
+
+// ── main analysis ─────────────────────────────────────────────────────────────
+async function analyse() {
+  const projUrl = document.getElementById('proj-url').value.trim();
+  const token   = document.getElementById('token').value.trim();
+  const from    = document.getElementById('date-from').value;
+  const to      = document.getElementById('date-to').value;
+  const state   = document.getElementById('mr-state').value;
+
+  showError('');
+  document.getElementById('results').style.display = 'none';
+  hiddenUsers = new Set(); expandedUser = null;
+
+  if (!projUrl || !token) { showError('Enter both the project URL and a token.'); return; }
+  const parsed = parseProjectUrl(projUrl);
+  if (!parsed) { showError('Could not parse project URL.'); return; }
+
+  const { base, projectPath } = parsed;
+  const encPath = encodeURIComponent(projectPath);
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+
+  try {
+    setProgress('Fetching MR list…', 5);
+    let mrUrl = `${base}/api/v4/projects/${encPath}/merge_requests?state=${state}`;
+    if (from) mrUrl += `&created_after=${from}T00:00:00Z`;
+    if (to)   mrUrl += `&created_before=${to}T23:59:59Z`;
+
+    const mrs = await fetchAllPages(mrUrl, token, n => setProgress(`Fetching MR list… (${n})`, 10));
+    if (!mrs.length) { showError('No MRs found for the given filters.'); setProgress(null); btn.disabled = false; return; }
+
+    const userMap = {};
+    const mrRows  = [];
+
+    for (let i = 0; i < mrs.length; i++) {
+      const mr = mrs[i];
+      setProgress(`Discussions for MR ${i+1}/${mrs.length} — !${mr.iid}`, Math.round(10 + (i/mrs.length)*88));
+
+      const discUrl = `${base}/api/v4/projects/${encPath}/merge_requests/${mr.iid}/discussions?`;
+      let discussions = [];
+      try { discussions = await fetchAllPages(discUrl, token); } catch {}
+
+      const mrAuthorUsername = mr.author?.username;
+      const createdAt = new Date(mr.created_at);
+      const mergedAt  = mr.merged_at ? new Date(mr.merged_at) : null;
+
+      let topLevelCount = 0, repliesCount = 0;
+      let participantSet = new Set();
+      let firstCommentTime = null;
+      let replyDeltas = [];
+
+      discussions.forEach(disc => {
+        const notes = (disc.notes || []).filter(n => !n.system);
+        notes.forEach((n, idx) => {
+          const key = n.author.username;
+          const isSelf = key === mrAuthorUsername;
+          const noteTime = new Date(n.created_at);
+
+          if (!userMap[key]) userMap[key] = {
+            username: key, name: n.author.name,
+            topLevel: 0, replies: 0, reviewer: 0, selfComment: 0, mrSet: new Set(), mrDetails: {}
+          };
+
+          if (!userMap[key].mrDetails[mr.iid]) userMap[key].mrDetails[mr.iid] = { title: mr.title, iid: mr.iid, webUrl: mr.web_url, topLevel: 0, replies: 0 };
+
+          if (idx === 0) {
+            userMap[key].topLevel++;
+            userMap[key].mrDetails[mr.iid].topLevel++;
+            topLevelCount++;
+            if (!firstCommentTime || noteTime < firstCommentTime) firstCommentTime = noteTime;
+          } else {
+            userMap[key].replies++;
+            userMap[key].mrDetails[mr.iid].replies++;
+            repliesCount++;
+            // reply time: delta from previous note in same thread
+            const prevTime = new Date(notes[idx-1].created_at);
+            replyDeltas.push(noteTime - prevTime);
+          }
+
+          if (isSelf) userMap[key].selfComment++;
+          else userMap[key].reviewer++;
+
+          userMap[key].mrSet.add(mr.iid);
+          participantSet.add(key);
+        });
+      });
+
+      const cycleTime   = mergedAt ? (mergedAt - createdAt) : null;
+      const timeToFirst = firstCommentTime ? (firstCommentTime - createdAt) : null;
+      const avgReplyTime = replyDeltas.length ? replyDeltas.reduce((a,b)=>a+b,0)/replyDeltas.length : null;
+
+      mrRows.push({
+        iid: mr.iid, title: mr.title, author: mr.author?.name || '', authorUsername: mrAuthorUsername,
+        webUrl: mr.web_url,
+        topLevel: topLevelCount, replies: repliesCount,
+        total: topLevelCount + repliesCount,
+        participants: participantSet.size,
+        cycleTime, timeToFirst, avgReplyTime,
+        state: mr.state
+      });
+    }
+
+    partData = Object.values(userMap).map(u => ({
+      username: u.username, name: u.name,
+      topLevel: u.topLevel, replies: u.replies,
+      reviewer: u.reviewer, selfComment: u.selfComment,
+      total: u.topLevel + u.replies,
+      mrs: u.mrSet.size,
+      mrDetails: u.mrDetails
+    }));
+    durData = [...mrRows];
+    mrData  = [...mrRows];
+
+    setProgress(null);
+
+    const grandTotal   = partData.reduce((s,r) => s+r.total, 0);
+    const grandTop     = partData.reduce((s,r) => s+r.topLevel, 0);
+    const grandReplies = partData.reduce((s,r) => s+r.replies, 0);
+    const mergedMrs    = mrRows.filter(m => m.state === 'merged' && m.cycleTime != null);
+    const avgCycle     = mergedMrs.length ? mergedMrs.reduce((s,m)=>s+m.cycleTime,0)/mergedMrs.length : null;
+
+    document.getElementById('summary-cards').innerHTML = `
+      <div class="metric"><div class="metric-val">${mrs.length}</div><div class="metric-lbl">MRs scanned</div></div>
+      <div class="metric"><div class="metric-val">${grandTotal}</div><div class="metric-lbl">Total comments</div></div>
+      <div class="metric"><div class="metric-val" style="color:var(--toplevel-col)">${grandTop}</div><div class="metric-lbl">Top-level</div></div>
+      <div class="metric"><div class="metric-val" style="color:var(--reply-col)">${grandReplies}</div><div class="metric-lbl">Replies</div></div>
+      <div class="metric"><div class="metric-val">${partData.length}</div><div class="metric-lbl">Participants</div></div>
+      <div class="metric"><div class="metric-val">${fmtDur(avgCycle)}</div><div class="metric-lbl">Avg cycle time</div></div>
+    `;
+
+    buildCheckboxes();
+    renderParticipants();
+    renderDuration();
+    renderTopMRs();
+    document.getElementById('results').style.display = 'block';
+
+  } catch(e) {
+    showError(e.message); setProgress(null);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    const names = ['participants','duration','topmrs'];
+    b.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── PARTICIPANTS tab ──────────────────────────────────────────────────────────
+function buildCheckboxes() {
+  const sorted = [...partData].sort((a,b) => b.total - a.total);
+  document.getElementById('checkboxes-grid').innerHTML = sorted.map(r => `
+    <label class="cb-item">
+      <input type="checkbox" checked value="${r.username}" onchange="toggleUser('${r.username}', this.checked)" />
+      <span class="cb-name">${r.name}</span><span class="cb-user"> @${r.username}</span>
+    </label>`).join('');
+}
+
+function toggleFilterPanel() {
+  const panel = document.getElementById('user-filter-panel');
+  const open = panel.classList.toggle('open');
+  document.getElementById('select-all-btn').style.display   = open ? 'inline-block' : 'none';
+  document.getElementById('deselect-all-btn').style.display = open ? 'inline-block' : 'none';
+  document.getElementById('filter-toggle-btn').textContent  = open ? 'Hide filter' : 'Filter users';
+}
+
+function toggleUser(username, checked) {
+  if (checked) hiddenUsers.delete(username); else hiddenUsers.add(username);
+  renderParticipants();
+}
+
+function selectAll(checked) {
+  hiddenUsers = checked ? new Set() : new Set(partData.map(r => r.username));
+  document.querySelectorAll('#checkboxes-grid input[type=checkbox]').forEach(cb => cb.checked = checked);
+  renderParticipants();
+}
+
+function sortPart(col) {
+  if (col === 'rank') { sortPartCol = 'total'; sortPartDir = -1; }
+  else if (sortPartCol === col) sortPartDir *= -1;
+  else { sortPartCol = col; sortPartDir = (col==='name'||col==='username') ? 1 : -1; }
+  renderParticipants();
+}
+
+function renderParticipants() {
+  const cols = ['name','username','topLevel','replies','reviewer','selfComment','total','mrs'];
+  cols.forEach(c => { const el = document.getElementById('sp-'+c); if(el) el.textContent = sortPartCol===c ? (sortPartDir===1?'↑':'↓') : ''; });
+
+  const search = (document.getElementById('name-search').value || '').toLowerCase();
+  const visible = partData.filter(r =>
+    !hiddenUsers.has(r.username) &&
+    (!search || r.name.toLowerCase().includes(search) || r.username.toLowerCase().includes(search))
+  );
+  const grandTotal = visible.reduce((s,r) => s+r.total, 0);
+
+  const sorted = [...visible].sort((a,b) => {
+    const av = a[sortPartCol], bv = b[sortPartCol];
+    if (typeof av === 'string') return sortPartDir * av.localeCompare(bv);
+    return sortPartDir * (bv - av);
+  });
+
+  document.getElementById('part-table').innerHTML = sorted.map((r, i) => {
+    const pct    = grandTotal > 0 ? Math.round((r.total/grandTotal)*100) : 0;
+    const topPct = r.total > 0 ? Math.round((r.topLevel/r.total)*100) : 0;
+    const isExpanded = expandedUser === r.username;
+
+    const mainRow = `<tr class="data-row" onclick="toggleExpand('${r.username}')">
+      <td class="rank-cell">${i+1}</td>
+      <td class="name-cell">${r.name} <span style="font-size:11px;color:var(--muted)">${isExpanded?'▲':'▼'}</span></td>
+      <td class="username-cell">@${r.username}</td>
+      <td class="num-cell toplevel-val">${r.topLevel}</td>
+      <td class="num-cell reply-val">${r.replies}</td>
+      <td class="num-cell reviewer-val">${r.reviewer}</td>
+      <td class="num-cell author-val">${r.selfComment}</td>
+      <td class="num-cell">${r.total}</td>
+      <td class="muted-num">${r.mrs}</td>
+      <td class="share-cell">
+        <div class="pct-label">${pct}%</div>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${topPct}%;background:var(--toplevel-col)"></div>
+          <div class="bar-fill" style="width:${100-topPct}%;background:var(--reply-col);opacity:0.5"></div>
+        </div>
+      </td>
+    </tr>`;
+
+    let expandRow = '';
+    if (isExpanded) {
+      const details = Object.values(r.mrDetails).sort((a,b) => (b.topLevel+b.replies)-(a.topLevel+a.replies));
+      const miniRows = details.map(d => `<tr>
+        <td><a href="${d.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none">!${d.iid}</a> ${d.title}</td>
+        <td style="text-align:right;color:var(--toplevel-col)">${d.topLevel}</td>
+        <td style="text-align:right;color:var(--reply-col)">${d.replies}</td>
+        <td style="text-align:right;font-weight:500">${d.topLevel+d.replies}</td>
+      </tr>`).join('');
+      expandRow = `<tr class="expand-row"><td colspan="10">
+        <div class="expand-inner">
+          <div class="expand-title">MR breakdown for ${r.name}</div>
+          <table class="mini-table">
+            <thead><tr><th>MR</th><th style="text-align:right">Top-level</th><th style="text-align:right">Replies</th><th style="text-align:right">Total</th></tr></thead>
+            <tbody>${miniRows}</tbody>
+          </table>
+        </div>
+      </td></tr>`;
+    }
+
+    return mainRow + expandRow;
+  }).join('');
+}
+
+function toggleExpand(username) {
+  expandedUser = expandedUser === username ? null : username;
+  renderParticipants();
+}
+
+// ── DURATION tab ──────────────────────────────────────────────────────────────
+function sortDur(col) {
+  if (col === 'rank') { sortDurCol = 'cycleTime'; sortDurDir = -1; }
+  else if (sortDurCol === col) sortDurDir *= -1;
+  else { sortDurCol = col; sortDurDir = (col==='title'||col==='author') ? 1 : -1; }
+  renderDuration();
+}
+
+function renderDuration() {
+  const cols = ['title','author','cycleTime','firstComment','avgReplyTime','totalComments'];
+  cols.forEach(c => { const el = document.getElementById('sd-'+c); if(el) el.textContent = sortDurCol===c ? (sortDurDir===1?'↑':'↓') : ''; });
+
+  const sorted = [...durData].sort((a,b) => {
+    if (sortDurCol === 'title' || sortDurCol === 'author') {
+      return sortDurDir * (a[sortDurCol]||'').localeCompare(b[sortDurCol]||'');
+    }
+    const av = sortDurCol === 'totalComments' ? a.total : fmtDurSort(a[sortDurCol]);
+    const bv = sortDurCol === 'totalComments' ? b.total : fmtDurSort(b[sortDurCol]);
+    return sortDurDir * (bv - av);
+  });
+
+  document.getElementById('dur-table').innerHTML = sorted.map((r, i) => `<tr>
+    <td class="rank-cell">${i+1}</td>
+    <td><a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px">!${r.iid}</a> <span style="font-size:13px">${r.title}</span></td>
+    <td class="username-cell">${r.author}</td>
+    <td class="dur-cell" style="text-align:right">${r.cycleTime != null ? fmtDur(r.cycleTime) : '<span class="dur-muted">not merged</span>'}</td>
+    <td class="dur-cell" style="text-align:right">${fmtDur(r.timeToFirst)}</td>
+    <td class="dur-cell" style="text-align:right">${fmtDur(r.avgReplyTime)}</td>
+    <td class="muted-num">${r.total}</td>
+  </tr>`).join('');
+}
+
+// ── TOP MRs tab ───────────────────────────────────────────────────────────────
+function sortMR(col) {
+  if (col === 'rank') { sortMRCol = 'total'; sortMRDir = -1; }
+  else if (sortMRCol === col) sortMRDir *= -1;
+  else { sortMRCol = col; sortMRDir = (col==='title'||col==='author') ? 1 : -1; }
+  renderTopMRs();
+}
+
+function renderTopMRs() {
+  const cols = ['title','author','topLevel','replies','total','participants'];
+  cols.forEach(c => { const el = document.getElementById('sm-'+c); if(el) el.textContent = sortMRCol===c ? (sortMRDir===1?'↑':'↓') : ''; });
+
+  const grandTotal = mrData.reduce((s,r) => s+r.total, 0);
+  const sorted = [...mrData].sort((a,b) => {
+    if (sortMRCol === 'title' || sortMRCol === 'author') return sortMRDir * (a[sortMRCol]||'').localeCompare(b[sortMRCol]||'');
+    return sortMRDir * (b[sortMRCol] - a[sortMRCol]);
+  });
+
+  document.getElementById('mr-table').innerHTML = sorted.map((r, i) => {
+    const pct    = grandTotal > 0 ? Math.round((r.total/grandTotal)*100) : 0;
+    const topPct = r.total > 0 ? Math.round((r.topLevel/r.total)*100) : 0;
+    return `<tr>
+      <td class="rank-cell">${i+1}</td>
+      <td><a href="${r.webUrl||'#'}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px">!${r.iid}</a> <span style="font-size:13px">${r.title}</span></td>
+      <td class="username-cell">${r.author}</td>
+      <td class="num-cell toplevel-val">${r.topLevel}</td>
+      <td class="num-cell reply-val">${r.replies}</td>
+      <td class="num-cell">${r.total}</td>
+      <td class="muted-num">${r.participants}</td>
+      <td class="share-cell">
+        <div class="pct-label">${pct}%</div>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${topPct}%;background:var(--toplevel-col)"></div>
+          <div class="bar-fill" style="width:${100-topPct}%;background:var(--reply-col);opacity:0.5"></div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── CSV ───────────────────────────────────────────────────────────────────────
+function toCSV(tab) {
+  if (tab === 'part') {
+    const h = 'Name,Username,Top-level,Replies,As reviewer,On own MR,Total,MRs';
+    const lines = [...partData].sort((a,b)=>b.total-a.total)
+      .map(r => `${r.name},@${r.username},${r.topLevel},${r.replies},${r.reviewer},${r.selfComment},${r.total},${r.mrs}`);
+    return [h,...lines].join('\n');
+  }
+  if (tab === 'dur') {
+    const h = 'MR,Title,Author,Cycle time (hrs),First comment (hrs),Avg reply time (hrs),Total comments';
+    const lines = [...durData].sort((a,b)=>(b.total||0)-(a.total||0))
+      .map(r => `!${r.iid},"${r.title}",${r.author},${r.cycleTime!=null?(r.cycleTime/3600000).toFixed(1):''},${r.timeToFirst!=null?(r.timeToFirst/3600000).toFixed(1):''},${r.avgReplyTime!=null?(r.avgReplyTime/3600000).toFixed(1):''},${r.total}`);
+    return [h,...lines].join('\n');
+  }
+  if (tab === 'mr') {
+    const h = 'MR,Title,Author,Top-level,Replies,Total,Participants';
+    const lines = [...mrData].sort((a,b)=>b.total-a.total)
+      .map(r => `!${r.iid},"${r.title}",${r.author},${r.topLevel},${r.replies},${r.total},${r.participants}`);
+    return [h,...lines].join('\n');
+  }
+}
+
+function copyCSV(tab) {
+  navigator.clipboard.writeText(toCSV(tab)).then(() => {
+    const btn = event.target; const orig = btn.textContent;
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+function downloadCSV(tab) {
+  const names = { part: 'participants', dur: 'duration', mr: 'top-mrs' };
+  const blob = new Blob([toCSV(tab)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `gitlab-mr-${names[tab]}.csv`;
+  a.click();
+}
+
+// ── init ──────────────────────────────────────────────────────────────────────
+const today = new Date(), past = new Date();
+past.setDate(today.getDate() - 90);
+document.getElementById('date-to').value   = today.toISOString().slice(0,10);
+document.getElementById('date-from').value = past.toISOString().slice(0,10);
+</script>
+</body>
+</html>
