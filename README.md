@@ -2,7 +2,7 @@
 
 A lightweight, browser-based tool that analyses merge request review activity in GitLab projects — built to give Scrum Masters and Engineering Leads visibility into code review participation, response times, and review load distribution, without needing access to GitLab's admin reporting tools.
 
-**[Live Demo →](#)** *(add your GitHub Pages link here once published)*
+**[Live Demo →](#)** *(https://dhruvmts-wq.github.io/gitlab-mr-analyser/)*
 
 ## Why I built this
 
